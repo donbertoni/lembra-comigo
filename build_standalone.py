@@ -35,7 +35,7 @@ def build(output=None):
     html = html.replace('</body>', '<script>' + scripts + '</script>\n</body>')
     for filename, mime in [('icon.svg', 'image/svg+xml'), ('apple-touch-icon-v2.png', 'image/png'), ('logo-light.png', 'image/png')]:
         html = html.replace('/' + filename, data_uri(filename, mime))
-    policy = "default-src 'none'; img-src data:; font-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    policy = "default-src 'none'; img-src data:; font-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; media-src blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'"
     html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="' + policy + '">')
     licenses = '\n\n'.join((PUBLIC / 'fonts' / (font + '-OFL.txt')).read_text() for font in ['figtree', 'fraunces'])
     html = html.replace('</body>', '<script type="text/plain" id="font-licenses">' + licenses.replace('</script', '<\\/script') + '</script>\n</body>')

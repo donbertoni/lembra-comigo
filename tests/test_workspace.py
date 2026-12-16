@@ -13,7 +13,7 @@ class WorkspaceTests(test_server.AppTests):
             db.execute('CREATE TABLE families(owner TEXT PRIMARY KEY)')
             db.execute("INSERT INTO families VALUES ('existing-family')")
             workspace.initialize(db)
-            self.assertEqual(db.execute('SELECT COUNT(*) FROM playlist').fetchone()[0], 2)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM playlist').fetchone()[0], 3)
             db.execute('DELETE FROM playlist')
             workspace.initialize(db)
             self.assertEqual(db.execute('SELECT COUNT(*) FROM playlist').fetchone()[0], 0)
@@ -32,9 +32,12 @@ class WorkspaceTests(test_server.AppTests):
         other, _ = self.workspace()
         self.assertEqual(self.action(owner, 'song-add', title='Canção', url='https://evil.example/watch?v=abcdefghijk')[0], 400)
         self.assertEqual(self.action(owner, 'song-add', title='Canção', artist='Família', url='https://youtu.be/abcdefghijk')[0], 200)
-        self.assertEqual(len(self.request('/api/workspace/'+owner)[1]['playlist']), 3)
-        self.assertEqual(len(self.request('/api/workspace/'+other)[1]['playlist']), 2)
+        owner_playlist = self.request('/api/workspace/'+owner)[1]['playlist']
+        self.assertEqual(len(owner_playlist), 4)
+        self.assertTrue(any('La Verginella' in s['title'] for s in owner_playlist))
+        self.assertEqual(len(self.request('/api/workspace/'+other)[1]['playlist']), 3)
         self.assertEqual(self.action(share, 'song-add', title='Canção', url='https://youtu.be/abcdefghijk')[0], 404)
+        self.assertEqual(self.action(owner, 'song-add', title='Music Link', url='https://music.youtube.com/watch?v=1234567890a')[0], 200)
 
     def test_reports_require_consent_and_isolate_access(self):
         owner, share = self.workspace()
@@ -86,3 +89,47 @@ class WorkspaceTests(test_server.AppTests):
             self.assertEqual(integrations.identify(b'fake-audio','audio/webm')[0]['title'],'Peixe vivo')
             request=build.return_value.open.call_args.args[0]
             self.assertEqual(request.data,b'fake-audio')
+
+    def test_passwordless_code_login_and_profile_update(self):
+        status, created, _ = self.request('/api/workspaces', {'name': 'Dona Graciosa', 'bio': 'Avó querida', 'code': 'graciosa 2026'})
+        self.assertEqual(status, 201)
+        self.assertEqual(created['code'], 'GRACIOSA-2026')
+        owner = created['owner']
+        status, login, _ = self.request('/api/login', {'code': 'graciosa-2026'})
+        self.assertEqual(status, 200)
+        self.assertEqual(login['owner'], owner)
+        self.assertEqual(login['name'], 'Dona Graciosa')
+        self.assertEqual(self.request('/api/login', {'code': 'NAOEXISTE-99'})[0], 404)
+        self.assertEqual(self.action(owner, 'profile-update', name='Vó Graciosa', bio='Ama música italiana', code='VO-GRACIOSA')[0], 200)
+        ws = self.request('/api/workspace/' + owner)[1]
+        self.assertEqual(ws['name'], 'Vó Graciosa')
+        self.assertEqual(ws['bio'], 'Ama música italiana')
+        self.assertEqual(ws['code'], 'VO-GRACIOSA')
+        self.assertEqual(self.request('/api/login', {'code': 'vo graciosa'})[0], 200)
+
+    def test_multimedia_contribution_persists_photo_and_audio_with_validation(self):
+        owner, share = self.workspace()
+        tiny_jpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA=='
+        tiny_audio = 'data:audio/webm;codecs=opus;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibQ=='
+        body = self.sample()
+        body.update(title='Almoço de domingo', song='', photo=tiny_jpg, audio=tiny_audio)
+        self.assertEqual(self.request('/api/family/' + share + '/contributions', body)[0], 201)
+        saved = self.request('/api/workspace/' + owner)[1]['contributions'][0]
+        self.assertEqual(saved['title'], 'Almoço de domingo')
+        self.assertEqual(saved['photo'], tiny_jpg)
+        self.assertEqual(saved['audio'], tiny_audio)
+        # Reject SVG XSS or bad media data URLs.
+        bad_svg = self.sample(photo='data:image/svg+xml;base64,PHN2Zy8+')
+        self.assertEqual(self.request('/api/family/' + share + '/contributions', bad_svg)[0], 400)
+        bad_audio = self.sample(audio='javascript:alert(1)')
+        self.assertEqual(self.request('/api/family/' + share + '/contributions', bad_audio)[0], 400)
+
+    def test_postgres_sql_translation_helpers(self):
+        import db as database_layer
+        self.assertIn('SERIAL PRIMARY KEY', database_layer.translate_sql_for_postgres('CREATE TABLE x (id INTEGER PRIMARY KEY)'))
+        self.assertEqual(
+            database_layer.translate_sql_for_postgres("INSERT OR IGNORE INTO playlist(id,owner) VALUES (?,?)"),
+            "INSERT INTO playlist(id,owner) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+        )
+        self.assertIn('sslmode=require', database_layer._pg_dsn('postgresql://u:p@db.supabase.co:5432/postgres'))
+        self.assertNotIn('sslmode=require', database_layer._pg_dsn('postgresql://u:p@localhost:5432/postgres'))
