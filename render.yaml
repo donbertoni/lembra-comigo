@@ -1,0 +1,17 @@
+# Demo gratuita: o SQLite é efêmero no Render Free, inclusive ao hibernar.
+# Não adicionar disk/databases pagos nem credenciais para iniciar a demo.
+services:
+  - type: web
+    name: lembra-comigo
+    runtime: python
+    plan: free
+    branch: main
+    autoDeploy: true
+    buildCommand: python3 build.py
+    startCommand: python3 server.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: DATA_DIR
+        value: /tmp/lembra-comigo

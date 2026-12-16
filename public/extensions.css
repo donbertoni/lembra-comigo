@@ -1,0 +1,17 @@
+.playlist-shortcut {display:flex;align-items:center;justify-content:space-between;gap:24px;padding:28px;border:1px solid var(--border);border-radius:16px;margin-bottom:24px;background:var(--surface)}
+.playlist-shortcut h2 {font-size:25px}.playlist-shortcut p {margin:8px 0 0}
+.playlist-layout {display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px}
+.playlist-player {margin-bottom:28px}.playlist-tracks {display:grid;gap:12px}
+.playlist-track {display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px}
+.playlist-track>div {flex:1;min-width:0}.playlist-track h3 {font:600 21px Fraunces,serif;margin:0 0 5px}.playlist-track p {margin:0 0 5px}.playlist-track small {display:block;line-height:1.5}
+.track-number {font-size:19px;opacity:.65}.youtube-placeholder {padding:40px 22px;text-align:center;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.youtube-placeholder>.icon {width:44px;height:44px}.youtube-placeholder p {max-width:340px;margin:20px auto 0}
+.youtube-box {aspect-ratio:16/9;width:100%;background:var(--text);border-radius:14px;overflow:hidden}.youtube-box iframe {width:100%;height:100%;border:0;display:block}
+.youtube-in-visit {margin-bottom:26px;text-align:left}.youtube-in-visit h2 {font-size:24px}.youtube-in-visit .track-list {margin-top:12px}.youtube-in-visit hr {margin:22px 0}
+.access-card {margin:24px 0}.access-card>.button {margin:8px 14px 8px 0}
+.sing-recorder {border:1px solid var(--border);padding:24px;border-radius:14px;text-align:center;margin:20px 0}.sing-recorder audio {max-width:100%;margin-top:18px}.sing-recorder [hidden] {display:none}
+.candidate {padding:18px 0;border-bottom:1px solid var(--border)}.candidate small {display:block;margin-bottom:12px}
+#song-form input,#song-form textarea,#song-query,#owner-access {width:100%;margin:8px 0 18px;box-sizing:border-box}#manual-results {margin:16px 0}#manual-results .button {margin:8px 0}
+@media(max-width:1100px){.playlist-layout{grid-template-columns:1fr}.playlist-layout>aside{display:grid;grid-template-columns:1fr 1fr;gap:20px}}
+@media(max-width:640px){.playlist-shortcut{align-items:flex-start;flex-direction:column}.playlist-track{flex-wrap:wrap}.playlist-track>div{flex-basis:70%}.playlist-layout>aside{grid-template-columns:1fr}.playlist-track .button{margin-left:34px}.playlist-track h3{font-size:20px}}
+@media(max-width:580px){.sidebar nav{grid-template-columns:repeat(5,minmax(0,1fr))}.sidebar .nav-item{min-width:0;min-height:64px;padding:6px 2px;font-size:12px;line-height:1.2;text-align:center;white-space:normal}}
