@@ -13,7 +13,7 @@ class WorkspaceTests(test_server.AppTests):
             db.execute('CREATE TABLE families(owner TEXT PRIMARY KEY)')
             db.execute("INSERT INTO families VALUES ('existing-family')")
             workspace.initialize(db)
-            self.assertEqual(db.execute('SELECT COUNT(*) FROM playlist').fetchone()[0], 3)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM playlist').fetchone()[0], 6)
             db.execute('DELETE FROM playlist')
             workspace.initialize(db)
             self.assertEqual(db.execute('SELECT COUNT(*) FROM playlist').fetchone()[0], 0)
@@ -33,9 +33,14 @@ class WorkspaceTests(test_server.AppTests):
         self.assertEqual(self.action(owner, 'song-add', title='Canção', url='https://evil.example/watch?v=abcdefghijk')[0], 400)
         self.assertEqual(self.action(owner, 'song-add', title='Canção', artist='Família', url='https://youtu.be/abcdefghijk')[0], 200)
         owner_playlist = self.request('/api/workspace/'+owner)[1]['playlist']
-        self.assertEqual(len(owner_playlist), 4)
-        self.assertTrue(any('La Verginella' in s['title'] for s in owner_playlist))
-        self.assertEqual(len(self.request('/api/workspace/'+other)[1]['playlist']), 3)
+        self.assertEqual(len(owner_playlist), 7)
+        self.assertEqual([s['title'] for s in owner_playlist[:4]], [
+            'La Verginella',
+            'Quel Massolin de Fiori',
+            'Merica, Merica',
+            'Pombinha Branca (Vola Colomba)',
+        ])
+        self.assertEqual(len(self.request('/api/workspace/'+other)[1]['playlist']), 6)
         self.assertEqual(self.action(share, 'song-add', title='Canção', url='https://youtu.be/abcdefghijk')[0], 404)
         self.assertEqual(self.action(owner, 'song-add', title='Music Link', url='https://music.youtube.com/watch?v=1234567890a')[0], 200)
 

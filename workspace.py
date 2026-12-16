@@ -8,6 +8,9 @@ from urllib.parse import urlsplit, parse_qs
 
 DEFAULT_SONGS = [
     {'title': 'La Verginella', 'artist': 'Família Paganini (folclore italiano)', 'video': 'StV1lcgQbNw', 'context': 'Uma das músicas prediletas da Dona Graciosa.'},
+    {'title': 'Quel Massolin de Fiori', 'artist': 'Gil de Roca Sales (Coral Massolin de Fiori, 1996)', 'video': 'cMqKXKsnp5I', 'context': 'Enviada pela família entre as favoritas da Dona Graciosa.'},
+    {'title': 'Merica, Merica', 'artist': 'Gil de Roca Sales (Coral Massolin de Fiori, 1996)', 'video': 'GXENyrFouEI', 'context': 'Clássico italiano enviado pela família da Dona Graciosa.'},
+    {'title': 'Pombinha Branca (Vola Colomba)', 'artist': 'Chitãozinho & Xororó, Zezé Di Camargo & Luciano (Clássicos Sertanejos, 1996)', 'video': 'A485V75OLLA', 'context': 'Versão de 1996 enviada pela família da Dona Graciosa.'},
     {'title': 'Asa Branca', 'artist': 'Luiz Gonzaga', 'video': 'zIy3EwyBBI0', 'context': 'Clássico do repertório brasileiro para cantarolar junto.'},
     {'title': 'Trem das Onze', 'artist': 'Adoniran Barbosa', 'video': 'ceBdGz3eTFg', 'context': 'Samba querido em reuniões de família.'},
 ]
@@ -68,9 +71,9 @@ def initialize(db):
 
 
 def seed(db, owner):
-    for song in DEFAULT_SONGS:
+    for idx, song in enumerate(DEFAULT_SONGS, start=1):
         db.execute('INSERT OR IGNORE INTO playlist(id,owner,title,artist,video,context) VALUES (?,?,?,?,?,?)',
-                   (secrets.token_urlsafe(12), owner, *song.values()))
+                   (f'{idx:02d}-{secrets.token_urlsafe(9)}', owner, *song.values()))
     db.execute('INSERT OR IGNORE INTO playlist_initialized(owner) VALUES (?)', (owner,))
 
 
