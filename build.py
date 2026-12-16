@@ -4,7 +4,7 @@ import shutil
 from build_standalone import build as build_standalone
 
 ROOT = Path(__file__).parent
-FILES = ("index.html", "styles.css", "extensions.css", "extensions.js", "report-model.js", "app.js", "icon.svg", "icon-192.png", "icon-512.png", "logo-light.png", "logo-dark.png", "manifest.webmanifest")
+FILES = ("index.html", "styles.css", "extensions.css", "extensions.js", "report-model.js", "app.js", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon-v2.png", "og-image-v2.png", "logo-light.png", "logo-dark.png", "manifest.webmanifest")
 
 if __name__ == "__main__":
     (ROOT / "dist").mkdir(exist_ok=True)

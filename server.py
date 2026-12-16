@@ -115,7 +115,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(404, {"error": "Não encontrado."})
         if path == "/" or path.startswith("/familia/"):
             self.path = "/index.html"
-        elif unquote(path) not in ("/index.html", "/styles.css", "/extensions.css", "/extensions.js", "/report-model.js", "/app.js", "/icon.svg", "/icon-192.png", "/icon-512.png", "/logo-light.png", "/logo-dark.png", "/fonts/figtree.ttf", "/fonts/fraunces.ttf", "/fonts/figtree-OFL.txt", "/fonts/fraunces-OFL.txt", "/manifest.webmanifest"):
+        elif unquote(path) not in ("/index.html", "/styles.css", "/extensions.css", "/extensions.js", "/report-model.js", "/app.js", "/icon.svg", "/icon-192.png", "/icon-512.png", "/apple-touch-icon-v2.png", "/og-image-v2.png", "/logo-light.png", "/logo-dark.png", "/fonts/figtree.ttf", "/fonts/fraunces.ttf", "/fonts/figtree-OFL.txt", "/fonts/fraunces-OFL.txt", "/manifest.webmanifest"):
             return self.reply(404, {"error": "Não encontrado."})
         super().do_GET()
 

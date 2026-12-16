@@ -15,6 +15,7 @@ def build(output=None):
     output = Path(output or ROOT / "dist" / "lembra-comigo.html")
     html = (PUBLIC / "index.html").read_text()
     html = re.sub(r'  <link rel="manifest"[^>]*>\n', '', html)
+    html = re.sub(r'  <meta (?:property="og:|name="twitter:)[^>]*>\n', '', html)
     html = re.sub(r'  <script src="[^"]+" defer></script>\n', '', html)
     css = (PUBLIC / "styles.css").read_text()
     for font in ["figtree", "fraunces"]:
@@ -32,7 +33,7 @@ def build(output=None):
         'initialize();',
     ]).replace('</script', '<\\/script')
     html = html.replace('</body>', '<script>' + scripts + '</script>\n</body>')
-    for filename, mime in [('icon.svg', 'image/svg+xml'), ('icon-192.png', 'image/png'), ('logo-light.png', 'image/png')]:
+    for filename, mime in [('icon.svg', 'image/svg+xml'), ('apple-touch-icon-v2.png', 'image/png'), ('logo-light.png', 'image/png')]:
         html = html.replace('/' + filename, data_uri(filename, mime))
     policy = "default-src 'none'; img-src data:; font-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
     html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="' + policy + '">')
