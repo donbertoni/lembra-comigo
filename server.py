@@ -30,32 +30,44 @@ def database():
     return database_layer.connect(DATA)
 
 
+def _run_schema_init(db):
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS families (
+      owner TEXT PRIMARY KEY, share TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
+      bio TEXT NOT NULL DEFAULT '', code TEXT NOT NULL DEFAULT '');
+    CREATE TABLE IF NOT EXISTS contributions (
+      id INTEGER PRIMARY KEY, owner TEXT NOT NULL REFERENCES families(owner),
+      author TEXT NOT NULL, relation TEXT NOT NULL, song TEXT NOT NULL,
+      artist TEXT NOT NULL, year TEXT NOT NULL, memory TEXT NOT NULL,
+      url TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
+      photo TEXT NOT NULL DEFAULT '', audio TEXT NOT NULL DEFAULT '',
+      created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    """)
+    database_layer.ensure_column(db, "families", "bio", "TEXT NOT NULL DEFAULT ''")
+    database_layer.ensure_column(db, "families", "code", "TEXT NOT NULL DEFAULT ''")
+    database_layer.ensure_column(db, "contributions", "title", "TEXT NOT NULL DEFAULT ''")
+    database_layer.ensure_column(db, "contributions", "photo", "TEXT NOT NULL DEFAULT ''")
+    database_layer.ensure_column(db, "contributions", "audio", "TEXT NOT NULL DEFAULT ''")
+    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS families_code_idx ON families(code) WHERE code <> ''")
+    # Preserve existing demo invitations while updating the fictional profile.
+    db.execute("UPDATE families SET name=? WHERE name=?", ("Dona Graciosa", "Dona Lúcia"))
+    for row in db.execute("SELECT owner, name FROM families WHERE code='' OR code IS NULL").fetchall():
+        code = workspace.assign_unique_code(db, row[1])
+        db.execute("UPDATE families SET code=? WHERE owner=?", (code, row[0]))
+    workspace.initialize(db)
+
+
 def initialize():
-    with database() as db:
-        db.executescript("""
-        CREATE TABLE IF NOT EXISTS families (
-          owner TEXT PRIMARY KEY, share TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
-          bio TEXT NOT NULL DEFAULT '', code TEXT NOT NULL DEFAULT '');
-        CREATE TABLE IF NOT EXISTS contributions (
-          id INTEGER PRIMARY KEY, owner TEXT NOT NULL REFERENCES families(owner),
-          author TEXT NOT NULL, relation TEXT NOT NULL, song TEXT NOT NULL,
-          artist TEXT NOT NULL, year TEXT NOT NULL, memory TEXT NOT NULL,
-          url TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
-          photo TEXT NOT NULL DEFAULT '', audio TEXT NOT NULL DEFAULT '',
-          created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-        """)
-        database_layer.ensure_column(db, "families", "bio", "TEXT NOT NULL DEFAULT ''")
-        database_layer.ensure_column(db, "families", "code", "TEXT NOT NULL DEFAULT ''")
-        database_layer.ensure_column(db, "contributions", "title", "TEXT NOT NULL DEFAULT ''")
-        database_layer.ensure_column(db, "contributions", "photo", "TEXT NOT NULL DEFAULT ''")
-        database_layer.ensure_column(db, "contributions", "audio", "TEXT NOT NULL DEFAULT ''")
-        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS families_code_idx ON families(code) WHERE code <> ''")
-        # Preserve existing demo invitations while updating the fictional profile.
-        db.execute("UPDATE families SET name=? WHERE name=?", ("Dona Graciosa", "Dona Lúcia"))
-        for row in db.execute("SELECT owner, name FROM families WHERE code='' OR code IS NULL").fetchall():
-            code = workspace.assign_unique_code(db, row[1])
-            db.execute("UPDATE families SET code=? WHERE owner=?", (code, row[0]))
-        workspace.initialize(db)
+    try:
+        with database() as db:
+            _run_schema_init(db)
+    except Exception as exc:
+        if database_layer.active_storage() == "postgres":
+            database_layer.record_init_failure(exc)
+            with database() as db:
+                _run_schema_init(db)
+        else:
+            raise
 
 
 def clean(value, maximum, required=False):
@@ -127,13 +139,13 @@ class Handler(SimpleHTTPRequestHandler):
         parsed = urlsplit(self.path)
         path = parsed.path
         if path == "/api/health":
-            return self.reply(200, {"ok": True, "storage": "postgres" if database_layer.is_postgres() else "sqlite"})
+            return self.reply(200, {"ok": True, **database_layer.status()})
         if path == "/api/capabilities":
             return self.reply(200, {
                 "recognition": integrations.configured(),
                 "provider": "Hermes",
                 "paidFallback": False,
-                "storage": "postgres" if database_layer.is_postgres() else "sqlite",
+                "storage": database_layer.active_storage(),
             })
         if path == "/api/youtube-info":
             url_param = parse_qs(parsed.query).get("url", [""])[0]

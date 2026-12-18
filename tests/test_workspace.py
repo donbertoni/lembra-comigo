@@ -136,5 +136,55 @@ class WorkspaceTests(test_server.AppTests):
             database_layer.translate_sql_for_postgres("INSERT OR IGNORE INTO playlist(id,owner) VALUES (?,?)"),
             "INSERT INTO playlist(id,owner) VALUES (%s,%s) ON CONFLICT DO NOTHING",
         )
-        self.assertIn('sslmode=require', database_layer._pg_dsn('postgresql://u:p@db.supabase.co:5432/postgres'))
+        self.assertIn('sslmode=require', database_layer._pg_dsn('postgresql://u:p@aws-0-sa-east-1.pooler.supabase.com:6543/postgres'))
         self.assertNotIn('sslmode=require', database_layer._pg_dsn('postgresql://u:p@localhost:5432/postgres'))
+        with self.assertRaises(ValueError):
+            database_layer._pg_dsn('postgresql://postgres:[YOUR-PASSWORD]@aws-0-sa-east-1.pooler.supabase.com:6543/postgres')
+
+    def test_postgres_pooler_options_and_safe_fallback_on_failure(self):
+        import tempfile
+        import types
+        import db as database_layer
+
+        captured = {}
+        fake_conn = MagicMock()
+
+        def fake_connect(dsn, **kwargs):
+            captured['dsn'] = dsn
+            captured['kwargs'] = kwargs
+            return fake_conn
+
+        fake_psycopg = types.SimpleNamespace(connect=fake_connect)
+        try:
+            with patch.dict(os.environ, {'DATABASE_URL': '"postgres://postgres.proj:sec@aws-0-sa-east-1.pooler.supabase.com:6543/postgres"'}):
+                database_layer.reset_state()
+                with patch.dict('sys.modules', {'psycopg': fake_psycopg}):
+                    with tempfile.TemporaryDirectory() as td:
+                        conn = database_layer.connect(td)
+                        self.assertEqual(conn.backend, 'postgres')
+                        self.assertEqual(captured['kwargs'].get('prepare_threshold'), None)
+                        self.assertIn('sslmode=require', captured['dsn'])
+                        self.assertEqual(database_layer.status(), {'storage': 'postgres', 'postgresConfigured': True})
+
+            with patch.dict(os.environ, {'DATABASE_URL': 'postgresql://postgres:[YOUR-PASSWORD]@aws-0-sa-east-1.pooler.supabase.com:6543/postgres'}):
+                database_layer.reset_state()
+                with tempfile.TemporaryDirectory() as td:
+                    with database_layer.connect(td) as conn:
+                        self.assertEqual(conn.backend, 'sqlite')
+                    st = database_layer.status()
+                    self.assertEqual(st['storage'], 'sqlite')
+                    self.assertTrue(st['postgresConfigured'])
+                    self.assertIn('invalid_url:', st['postgresFallbackReason'])
+
+            with patch.dict(os.environ, {'DATABASE_URL': 'postgresql://postgres:supersecret123@aws-0-sa-east-1.pooler.supabase.com:6543/postgres'}):
+                database_layer.reset_state()
+                with patch.object(database_layer, '_connect_postgres', side_effect=RuntimeError('could not connect to postgresql://postgres:supersecret123@host:6543/postgres')):
+                    with tempfile.TemporaryDirectory() as td:
+                        with database_layer.connect(td) as conn:
+                            self.assertEqual(conn.backend, 'sqlite')
+                        st = database_layer.status()
+                        self.assertEqual(st['storage'], 'sqlite')
+                        self.assertIn('connection_failed:', st['postgresFallbackReason'])
+                        self.assertNotIn('supersecret123', st['postgresFallbackReason'])
+        finally:
+            database_layer.reset_state()
