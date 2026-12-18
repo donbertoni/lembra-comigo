@@ -301,7 +301,7 @@ async function workspaceAction(action, fields = {}) {
 family = () => {
   const displayName = esc(state.name || 'Dona Graciosa');
   const link = `${location.origin}/familia/${state.share}`;
-  const storageLabel = state.storage === 'postgres' ? 'Banco permanente (Postgres/Supabase)' : 'SQLite local (configure DATABASE_URL para persistência permanente)';
+  const storageLabel = { d1: 'Banco permanente (Cloudflare D1)', postgres: 'Banco permanente (Postgres/Supabase)' }[state.storage] || 'SQLite local';
   return `${sectionTitle('UMA REDE DE AFETO', 'Cada pessoa guarda um pedacinho.', `Reúna músicas do YouTube, fotos, áudios e histórias da vida de ${displayName}.`)}
     <section class="invite-card"><span class="icon-tile sage">${icon('people')}</span><div><h2>Convide a família para enviar memórias</h2><p>Envie este link pelo WhatsApp. Cada parente pode mandar textos, fotos, áudios curtos e músicas sem precisar de senha.</p><div class="share-row"><input aria-label="Link colaborativo da família" readonly value="${esc(link)}"><button class="button primary" data-action="copy">${icon('copy')} Copiar link</button></div><p class="small muted">O link de convite só permite enviar memórias; não expõe relatos privados de visita.</p></div></section>
     <section class="support-card access-card">
