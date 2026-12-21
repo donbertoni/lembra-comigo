@@ -7,7 +7,7 @@ CREATE TABLE families (
 );
 
 CREATE TABLE contributions (
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   owner TEXT NOT NULL REFERENCES families(owner) ON DELETE CASCADE,
   author TEXT NOT NULL,
   relation TEXT NOT NULL,

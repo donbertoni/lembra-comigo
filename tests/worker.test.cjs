@@ -174,6 +174,23 @@ test('visit report saves only explicitly authorized observations; never visit au
   assert.deepEqual((await json(workspace, 200)).reports, []);
 });
 
+test('deleting the newest memory never reassigns its ID or media link', async () => {
+  const { owner } = await create();
+  const workspace = '/api/workspace/' + owner;
+  const { share } = await json(workspace, 200);
+  const path = '/api/family/' + share + '/contributions';
+  const body = { author: 'Helena', title: 'Almoço', memory: 'Cantamos.', consent: true, photo: 'data:image/png;base64,AAAA' };
+  await json(path, 201, body);
+  const [deleted] = (await json(workspace, 200)).contributions;
+  await json(workspace + '/actions', 200, { action: 'contribution-delete', id: deleted.id });
+  await json(path, 201, { ...body, title: 'Outro encontro' });
+  const [newest] = (await json(workspace, 200)).contributions;
+  assert.ok(newest.id > deleted.id);
+  await json(deleted.photo, 404);
+  await json(workspace + '/actions', 200, { action: 'contribution-delete', id: deleted.id });
+  assert.deepEqual((await json(workspace, 200)).contributions.map(row => row.id), [newest.id]);
+});
+
 test('Hermes relays only opted-in clips, never follows redirects or accepts training', async () => {
   assert.deepEqual(await json('/api/capabilities', 200), { recognition: true, provider: 'Hermes', paidFallback: false, storage: 'd1' });
   const { owner } = await create();
