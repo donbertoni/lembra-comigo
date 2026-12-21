@@ -11,7 +11,7 @@ state.recognition = false;
 state.youtube = null;
 state.textComfort = storageGet('lembra-text-comfort', false);
 if (state.textComfort) document.documentElement?.classList?.add('text-comfort');
-navItems.splice(1, 0, ['musicas', 'music', 'Nossas músicas']);
+navItems.splice(1, 0, ['musicas', 'music', 'Nossas músicas', 'Músicas']);
 
 const isYoutubeUrl = (url = '') => /^https:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\//i.test(String(url).trim());
 
