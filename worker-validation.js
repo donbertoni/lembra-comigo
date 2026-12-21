@@ -15,16 +15,17 @@ export function clean(value, maximum, required = false) {
 }
 
 const codeAlphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const codeCharacters = new RegExp(`^[${codeAlphabet}]{8}$`);
-const formatCode = value => value.slice(0, 4) + '-' + value.slice(4);
+const codeLength = 6;
+const codeCharacters = new RegExp(`^(?:[${codeAlphabet}]{${codeLength}}|[${codeAlphabet}]{8})$`);
+const formatCode = value => value.slice(0, value.length / 2) + '-' + value.slice(value.length / 2);
 
 export function generateCode() {
   const ceiling = 256 - (256 % codeAlphabet.length);
   let code = '';
-  while (code.length < 8) {
-    for (const byte of crypto.getRandomValues(new Uint8Array(8))) {
+  while (code.length < codeLength) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(codeLength))) {
       if (byte < ceiling) code += codeAlphabet[byte % codeAlphabet.length];
-      if (code.length === 8) break;
+      if (code.length === codeLength) break;
     }
   }
   return formatCode(code);
@@ -33,10 +34,11 @@ export function generateCode() {
 export function normalizeCode(value) {
   if (typeof value !== 'string') throw new RequestError('Informe o código da família com letras e números.');
   const compact = value.replace(/[\s-]/g, '');
-  if (!/^[A-Za-z2-9]{8}$/.test(compact) || !codeCharacters.test(compact.toUpperCase())) {
-    throw new RequestError('Use os 8 caracteres do código da família (ex.: R7KQ-3M9X).');
+  const uppercase = compact.toUpperCase();
+  if (!/^[A-Za-z2-9]+$/.test(compact) || !codeCharacters.test(uppercase)) {
+    throw new RequestError('Use os 6 ou 8 caracteres do código da família (ex.: K4M-9P2).');
   }
-  return formatCode(compact.toUpperCase());
+  return formatCode(uppercase);
 }
 
 function httpsUrl(value) {

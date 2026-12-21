@@ -8,7 +8,15 @@ const root = resolve(__dirname, '..');
 const config = JSON.parse(readFileSync(join(root, 'wrangler.jsonc'), 'utf8'));
 const origin = 'http://localhost';
 const relays = [];
+const legacyFamily = { owner: 'o'.repeat(43), share: 's'.repeat(43), code: 'R7KQ-3M9X' };
+const legacyContribution = `INSERT INTO contributions(id,owner,author,relation,song,artist,year,memory,url)
+  VALUES (?,?,'Helena','Neta','Peixe vivo','','','Cantamos juntos.','')`;
 let mf, db;
+
+async function applyMigration(name) {
+  const migration = readFileSync(join(root, 'migrations', name), 'utf8');
+  await db.batch(migration.split(';').map(statement => statement.trim()).filter(Boolean).map(statement => db.prepare(statement)));
+}
 
 before(async () => {
   mf = new Miniflare(convertV4MiniflareOptions({
@@ -39,8 +47,19 @@ before(async () => {
     }],
   }));
   db = await mf.getD1Database('DB');
-  const migration = readFileSync(join(root, 'migrations/0001_workspace.sql'), 'utf8');
-  await db.batch(migration.split(';').map(statement => statement.trim()).filter(Boolean).map(statement => db.prepare(statement)));
+  await applyMigration('0001_workspace.sql');
+  await db.batch([
+    db.prepare("INSERT INTO families(owner,share,name,bio,code) VALUES (?,?,'Família existente','Avó querida',?)")
+      .bind(legacyFamily.owner, legacyFamily.share, legacyFamily.code),
+    db.prepare(legacyContribution).bind(17, legacyFamily.owner),
+    db.prepare(legacyContribution).bind(42, legacyFamily.owner),
+    db.prepare('DELETE FROM contributions WHERE id=42'),
+    db.prepare("INSERT INTO playlist(id,owner,title,artist,video,context) VALUES ('legacy-song',?,'Peixe vivo','','abcdefghijk','')")
+      .bind(legacyFamily.owner),
+    db.prepare("INSERT INTO reports(id,owner,content) VALUES ('legacy-report',?,?)")
+      .bind(legacyFamily.owner, JSON.stringify({ id: 'legacy-report' })),
+  ]);
+  await applyMigration('0002_short_family_codes.sql');
 });
 
 after(async () => { await mf?.dispose(); });
@@ -86,7 +105,7 @@ test('health, static assets, invitation routing and absolute social metadata', a
 
 test('family code and direct access resolve the same editable private workspace', async () => {
   const { owner, name, code } = await create({ code: 'AAAAAAAA' });
-  const codePattern = /^[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4}$/;
+  const codePattern = /^[A-HJ-KM-NP-Z2-9]{3}-[A-HJ-KM-NP-Z2-9]{3}$/;
   assert.match(code, codePattern);
   assert.notEqual(code, 'AAAA-AAAA');
   assert.equal(name, 'Dona Graciosa');
@@ -111,6 +130,24 @@ test('family code and direct access resolve the same editable private workspace'
   assert.deepEqual(await json('/api/family/' + share, 200), { name: 'Vó Graciosa' });
   await json('/api/login', 400, { code: '' });
   await json('/api/login', 429, { code: newCode });
+});
+
+test('D1 upgrade preserves legacy login, links and workspace data', async () => {
+  const { owner, share, code } = legacyFamily;
+  const name = 'Família existente';
+  for (const entered of [code, ' r7kq 3m9x ']) {
+    assert.deepEqual(await json('/api/login', 200, { code: entered }, { 'CF-Connecting-IP': '192.0.2.8' }), {
+      owner, name, bio: 'Avó querida', code,
+    });
+  }
+  assert.deepEqual(await json('/api/family/' + share, 200), { name });
+  const workspace = await json('/api/workspace/' + owner, 200);
+  assert.equal(workspace.share, share);
+  assert.deepEqual(workspace.contributions.map(item => [item.id, item.memory]), [[17, 'Cantamos juntos.']]);
+  assert.deepEqual(workspace.playlist.map(song => song.id), ['legacy-song']);
+  assert.deepEqual(workspace.reports, [{ id: 'legacy-report' }]);
+  const inserted = await db.prepare(legacyContribution).bind(null, owner).run();
+  assert.ok(inserted.meta.last_row_id > 42);
 });
 
 test('playlist preserves the four favorite versions first; edits are isolated', async () => {

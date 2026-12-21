@@ -99,7 +99,7 @@ class WorkspaceTests(test_server.AppTests):
         status, created, _ = self.request('/api/workspaces', {'name': 'Dona Graciosa', 'bio': 'Avó querida', 'code': 'AAAAAAAA'})
         self.assertEqual(status, 201)
         code = created['code']
-        self.assertRegex(code, r'^[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4}$')
+        self.assertRegex(code, r'^[A-HJ-KM-NP-Z2-9]{3}-[A-HJ-KM-NP-Z2-9]{3}$')
         self.assertNotEqual(code, 'AAAA-AAAA')
         owner = created['owner']
         status, login, _ = self.request('/api/login', {'code': code.lower().replace('-', ' ')})
@@ -111,7 +111,7 @@ class WorkspaceTests(test_server.AppTests):
         ws = self.request('/api/workspace/' + owner)[1]
         self.assertEqual(ws['name'], 'Vó Graciosa')
         self.assertEqual(ws['bio'], 'Ama música italiana')
-        self.assertRegex(ws['code'], r'^[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4}$')
+        self.assertRegex(ws['code'], r'^[A-HJ-KM-NP-Z2-9]{3}-[A-HJ-KM-NP-Z2-9]{3}$')
         self.assertNotEqual(ws['code'], code)
         self.assertEqual(self.request('/api/login', {'code': code})[0], 404)
         self.assertEqual(self.request('/api/login', {'code': ws['code'].replace('-', '')})[0], 200)
@@ -126,6 +126,23 @@ class WorkspaceTests(test_server.AppTests):
         self.assertEqual(status, 200)
         self.assertEqual(workspace_data['share'], share)
         self.assertEqual(self.request('/api/login', {'code': workspace_data['code']})[1]['owner'], owner)
+
+    def test_existing_eight_character_code_survives_initialize_and_login(self):
+        import server
+        owner, share = self.workspace()
+        code = 'R7KQ-3M9X'
+        with server.database() as db:
+            db.execute('UPDATE families SET code=? WHERE owner=?', (code, owner))
+        server.initialize()
+        for entered in (code, ' r7kq 3m9x '):
+            status, login, _ = self.request('/api/login', {'code': entered})
+            self.assertEqual(status, 200)
+            self.assertEqual(login['owner'], owner)
+            self.assertEqual(login['code'], code)
+        status, data, _ = self.request('/api/workspace/' + owner)
+        self.assertEqual(status, 200)
+        self.assertEqual(data['share'], share)
+        self.assertEqual(data['code'], code)
 
     def test_multimedia_contribution_persists_photo_and_audio_with_validation(self):
         owner, share = self.workspace()
