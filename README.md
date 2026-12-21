@@ -4,8 +4,8 @@ Música, memórias e um tempo para estar junto. Beta com dados iniciais fictíci
 
 ## Publicar na conta Cloudflare do João
 
-1. No [painel da Cloudflare](https://dash.cloudflare.com/), mantenha o plano **Workers Free** e crie um banco **D1** chamado `lembra-comigo` em **Storage & databases → D1 SQL database**.
-2. Copie o **Database ID** do painel e substitua o UUID de exemplo em `wrangler.jsonc`. Confirme que essa alteração está na branch `main` antes de conectá-la. O ID não é segredo; **não** coloque tokens no arquivo.
+1. No [painel da Cloudflare](https://dash.cloudflare.com/), mantenha o plano **Workers Free** e confira o banco **D1** existente, `lembracomigo` (sem hífen), em **Storage & databases → D1 SQL database**.
+2. O `wrangler.jsonc` na branch `main` já vincula esse banco como `DB`. Para publicar em outra conta, crie um D1 nessa conta e atualize o nome e o ID do banco na configuração. O ID não é segredo; **não** coloque tokens no arquivo.
 3. Em **Workers & Pages → Create application → Import a repository**, autorize o app GitHub da Cloudflare a acessar apenas **donbertoni/lembra-comigo**. Selecione o repositório, o Worker **lembra-comigo** (mesmo nome do `wrangler.jsonc`) e a branch de produção **main**. Use a raiz do repositório, sem comando de build, e configure **Deploy command** como `npm run deploy`. Em **Build variables**, defina `NODE_VERSION=24`. Se o painel solicitar um token de build, ele precisa de permissão para editar Workers e D1 na conta. Desative builds de preview enquanto não houver um D1 separado para eles.
 4. O deploy aplica as migrations D1 antes de publicar o Worker. Abra a URL HTTPS do Worker e confirme que `/api/health` retorna `{"ok":true,"storage":"d1"}`. Na aba **Músicas**, confira que as quatro favoritas aparecem no topo. Prove a sincronização usando um convite em outra janela e reabrindo o espaço privado pelo código ou link de acesso.
 
@@ -25,7 +25,7 @@ npm run db:migrate -- --local
 npm run dev
 ```
 
-Abra `http://localhost:8787`. O banco local do Wrangler fica em `.wrangler/state` e não afeta o remoto. O UUID de exemplo é suficiente localmente.
+Abra `http://localhost:8787`. O banco local do Wrangler fica em `.wrangler/state` e não afeta o remoto, mesmo com o ID do D1 de produção configurado.
 
 ```sh
 npm test

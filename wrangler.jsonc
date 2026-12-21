@@ -13,8 +13,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "lembra-comigo",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_name": "lembracomigo",
+      "database_id": "dea3d50a-2fb5-4322-b045-3efdab2d876f",
       "migrations_dir": "./migrations"
     }
   ],
