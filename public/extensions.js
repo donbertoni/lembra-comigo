@@ -339,14 +339,14 @@ function openLoginModal(tab = 'enter') {
     </div>
     ${tab === 'enter' ? `<form id="login-form">
       <p>Digite o código da família para abrir as músicas, fotos e histórias neste aparelho, sem precisar de senha.</p>
-      <label class="field-label">Código da família (8 caracteres)<input id="login-code" class="code-input" name="code" required maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: R7KQ-3M9X"></label>
+      <label class="field-label">Código da família (6 ou 8 caracteres)<input id="login-code" class="code-input" name="code" required maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: K4M-9P2"></label>
       <p id="login-error" class="form-error" role="alert"></p>
       <button class="button primary full" type="submit">${icon('arrow')} Entrar neste espaço</button>
     </form>` : `<form id="create-space-form">
       <p>Crie um espaço próprio para a pessoa querida, pronto para a próxima visita. Sem cadastro nem senha.</p>
       <label class="field-label">Nome da pessoa querida *<input name="name" required maxlength="80" placeholder="Ex.: Dona Graciosa"></label>
       <label class="field-label">Uma frase carinhosa (opcional)<input name="bio" maxlength="300" placeholder="Ex.: Avó querida · histórias e músicas da família"></label>
-      <p class="small muted">Geramos um código privado de 8 caracteres para sua família.</p>
+      <p class="small muted">Geramos um código privado de 6 caracteres para sua família, no formato XXX-XXX.</p>
       <p id="create-error" class="form-error" role="alert"></p>
       <button class="button primary full" type="submit">${icon('heart')} Criar espaço sem senha</button>
     </form>`}

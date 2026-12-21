@@ -15,27 +15,30 @@ DEFAULT_SONGS = [
 ]
 
 CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
-CODE_RE = re.compile(rf'[{CODE_ALPHABET}]{{4}}-[{CODE_ALPHABET}]{{4}}')
+CODE_LENGTH = 6
+CODE_RE = re.compile(rf'[{CODE_ALPHABET}]{{3}}-[{CODE_ALPHABET}]{{3}}'
+                     rf'|[{CODE_ALPHABET}]{{4}}-[{CODE_ALPHABET}]{{4}}')
 
 
 def normalize_code(value):
     if not isinstance(value, str):
         raise ValueError('Informe o código da família com letras e números.')
     text = re.sub(r'[\s-]', '', value)
-    if re.fullmatch(r'[A-Za-z2-9]{8}', text):
+    if re.fullmatch(r'[A-Za-z2-9]+', text):
         code = format_code(text.upper())
         if CODE_RE.fullmatch(code):
             return code
-    raise ValueError('Use os 8 caracteres do código da família (ex.: R7KQ-3M9X).')
+    raise ValueError('Use os 6 ou 8 caracteres do código da família (ex.: K4M-9P2).')
 
 
 def format_code(text):
-    return f'{text[:4]}-{text[4:]}'
+    middle = len(text) // 2
+    return f'{text[:middle]}-{text[middle:]}'
 
 
 def assign_unique_code(db):
     for _ in range(20):
-        candidate = format_code(''.join(secrets.choice(CODE_ALPHABET) for _ in range(8)))
+        candidate = format_code(''.join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH)))
         if not db.execute('SELECT 1 FROM families WHERE code=?', (candidate,)).fetchone():
             return candidate
     raise ValueError('Não foi possível gerar um código agora. Tente novamente.')
