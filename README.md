@@ -1,84 +1,48 @@
 # Lembra Comigo
 
-Base independente de visita e vínculo em dupla por música e memórias. Dados iniciais inteiramente fictícios. Sem dependências externas de runtime.
+Música, memórias e um tempo para estar junto. Beta com dados iniciais fictícios, em Cloudflare Workers + D1 (SQLite persistente). Não requer Render, Supabase, R2 nem APIs pagas.
 
-## Publicar a demo no Render gratuito
+## Publicar na conta Cloudflare do João
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/donbertoni/lembra-comigo)
+1. No [painel da Cloudflare](https://dash.cloudflare.com/), mantenha o plano **Workers Free** e crie um banco **D1** chamado `lembra-comigo` em **Storage & databases → D1 SQL database**.
+2. Copie o **Database ID** do painel e substitua o UUID de exemplo em `wrangler.jsonc`. Confirme que essa alteração está na branch `main` antes de conectá-la. O ID não é segredo; **não** coloque tokens no arquivo.
+3. Em **Workers & Pages → Create application → Import a repository**, autorize o app GitHub da Cloudflare a acessar apenas **donbertoni/lembra-comigo**. Selecione o repositório, o Worker **lembra-comigo** (mesmo nome do `wrangler.jsonc`) e a branch de produção **main**. Use a raiz do repositório, sem comando de build, e configure **Deploy command** como `npm run deploy`. Em **Build variables**, defina `NODE_VERSION=24`. Se o painel solicitar um token de build, ele precisa de permissão para editar Workers e D1 na conta. Desative builds de preview enquanto não houver um D1 separado para eles.
+4. O deploy aplica as migrations D1 antes de publicar o Worker. Abra a URL HTTPS do Worker e confirme que `/api/health` retorna `{"ok":true,"storage":"d1"}`. Na aba **Músicas**, confira que as quatro favoritas aparecem no topo. Prove a sincronização usando um convite em outra janela e reabrindo o espaço privado pelo código ou link de acesso.
 
-1. Abra o botão acima e entre na sua conta Render. Como o repositório é privado, autorize o app GitHub do Render a acessar **donbertoni/lembra-comigo** quando solicitado; não torne o repositório público.
-2. Revise o Blueprint: somente um Web Service **Free**, sem banco, disco ou credencial paga. Confirme a criação. A publicação efetiva depende dessa autorização e da conclusão do deploy no Render.
-3. Abra a URL HTTPS `onrender.com` exibida pelo Render. Ela não exige conta Devin. O servidor Python escuta em `0.0.0.0` e usa a variável `PORT` fornecida pelo Render (`os.environ`, equivalente ao `process.env.PORT` em Node).
+[Deploy to Cloudflare](https://developers.cloudflare.com/workers/platform/deploy-buttons/#limitations) exige repositório público e não se aplica aqui. Como alternativa à integração Git, com Node.js 24 e o ID configurado, rode `npm ci`, `npx wrangler login` e `npm run deploy`.
 
-O `render.yaml` executa `python3 build.py` e `python3 server.py`, usa `/api/health` para verificar saúde e habilita publicação automática a cada push na `main`. Python 3.12 é selecionado em `.python-version`; não há pacotes ou chaves necessários para o boot. Hermes fica desligado sem configuração explícita. Cada novo navegador cria o exemplo fictício da Dona Graciosa e a playlist inicial, sem importar banco ou dados desta máquina.
+**Mudança de endereço e dados:** o D1 começa vazio; cada espaço criado recebe sua própria playlist inicial da Dona Graciosa. Dados do Render não são importados automaticamente. Se houver dados que precisem ser preservados, faça um backup autorizado do banco anterior **antes** de desligar o Render (o SQLite em `/tmp` pode já ter sido perdido). Depois de aplicar a migration, importe as linhas revisadas com nomes de colunas explícitos (`families` antes de `playlist`, `contributions` e `reports`) usando `npx wrangler d1 execute DB --remote --file=copia.sql`. Não importe o esquema antigo nem `playlist_initialized`; não versione a cópia e confira o acesso, a mídia e as remoções antes de trocar a URL. Antes de importar, substitua todos os códigos antigos por códigos privados, únicos e aleatórios no formato `XXXX-XXXX`, usando o alfabeto `ABCDEFGHJKMNPQRSTUVWXYZ23456789` e um gerador seguro como `secrets.choice` do Python. Mesmo preservando tokens, os links precisam do novo domínio e o armazenamento local do navegador não acompanha uma troca de domínio.
 
-**Limite do Free:** o SQLite em `/tmp/lembra-comigo` é temporário. Famílias, convites, playlist e relatos sincronizados são perdidos quando o serviço reinicia, hiberna ou recebe novo deploy; links antigos podem deixar de funcionar. A sincronização entre aparelhos só dura enquanto essa instância mantém seus dados. O serviço gratuito pode hibernar após inatividade e demorar para abrir novamente. Use somente dados fictícios: esta configuração não oferece armazenamento familiar durável, e não contrata automaticamente serviços pagos. [Limites oficiais do Render Free](https://render.com/docs/free).
+**Plano gratuito:** não há VM para hibernar. O D1 persiste entre deploys, sujeito aos [limites de armazenamento e operações do plano gratuito](https://developers.cloudflare.com/d1/platform/pricing/). Fotos e áudios curtos da linha do tempo ficam no D1, com os limites do formulário (cerca de 450 KB e 550 KB respectivamente) e acesso apenas pelo espaço privado. Excluir o espaço exclui suas músicas, memórias e relatos do banco ativo.
 
-### Testar depois do deploy
+## Executar e testar
 
-1. Abra a URL do Render em janela privada: confira Dona Graciosa, a linha do tempo e as duas músicas iniciais em **Músicas**. `/api/health` deve responder `{"ok":true}`; `/api/capabilities` deve informar `recognition:false` e `paidFallback:false`.
-2. Adicione uma música por link oficial do YouTube, abra/feche o player e recarregue a página; confira que a playlist continua na mesma instância. O vídeo pode bloquear embed e oferecer abertura no YouTube.
-3. Copie o convite familiar para outro aparelho/janela privada, envie uma contribuição fictícia com consentimento e atualize a área de organização no primeiro aparelho. Não use o acesso privado como convite.
-4. Faça uma visita sem tocar música, marque um sinal e uma nota e encerre: o relato não deve atribuir a observação a uma música. Salve-o com autorização, reabra e exclua.
-5. Se testar o microfone, use voz própria e consentimento. Sem Hermes configurado, espere busca manual, não reconhecimento automático. Depois, exclua o espaço de teste.
-
-## Base com YouTube e Hermes
-
-- Playlist por família em SQLite, adição/remoção e player oficial YouTube (privacidade aprimorada). Só carrega após escolher uma música. Sem download ou hospedagem de faixas comerciais; o vídeo pode ter anúncios ou bloquear embed, com link alternativo para o YouTube.
-- Gravador de canto/cantarolar: até 15 segundos, escuta local e descarte ao fechar, cancelar, ocultar a página ou concluir a busca. Sem agente conectado, a busca é textual/manual, nunca apresentada como reconhecimento de áudio.
-- Adaptador Hermes opt-in, sem serviço pago nem fallback pago: [contrato do agente](docs/hermes.md). O reconhecimento real depende do agente que João conectar. Não é anunciado como pronto sem essa conexão.
-- Relatos por regras a partir de sinais e notas do visitante, com timestamps. Podem ficar só no aparelho ou ser salvos em SQLite após autorização explícita. Transcrições antigas não são sincronizadas.
-- Link de acesso privado para continuar organização/relatos em outro aparelho; separado do convite de contribuição. Revogação de convite, exclusão de relatos e exclusão de todo o espaço.
-- A gravação da visita é local e descartada continuamente; o relato **não analisa esse áudio**. A análise de visita pelo Hermes ainda não está conectada.
-
-`workspace.py` concentra persistência/validação por família; `integrations.py` isola o agente Hermes; `public/extensions.js` adiciona os novos fluxos à experiência original. Não há dependência de runtime paga, Web Speech API ou CDN. Use Node 24 apenas para as verificações.
-
-## Identidade visual
-
-Paleta do guia Lembra Comigo: ameixa `#4A2A3A`, terracota `#A8492B`, coral `#E8785A`, dourado `#F2A65A` e creme `#FBF5EA`. Coral e dourado são decorativos; textos e ações usam combinações de alto contraste. Fraunces (títulos) e Figtree (corpo) são servidas localmente com suas licenças OFL. Apenas o ícone limpo e as logos horizontais fornecidos são usados, sem deformação.
-
-O nome antigo permanece apenas nas chaves internas de armazenamento e no banco SQLite, para preservar famílias, convites e relatos já criados na mesma URL.
-
-## Executar
-
-Python 3.10+ (biblioteca padrão):
+Com Node.js 24 e Python 3.10+ (usado para construir e testar a exportação HTML):
 
 ```sh
-python3 build.py
-python3 server.py
+npm ci
+npm run db:migrate -- --local
+npm run dev
 ```
 
-Abra a porta 3000. `PORT` altera a porta; `DATA_DIR` altera o diretório persistente (padrão `data/`, separado de `dist/`).
-
-## Verificar
-
-O build também gera `dist/lembra-comigo.html`: exportação local limitada, com visitas, melodias e contribuições neste navegador, sem sincronização, agente Hermes ou playlist YouTube. Para testar os fluxos novos, use a versão hospedada. A exportação não inclui tokens ou dados do banco.
+Abra `http://localhost:8787`. O banco local do Wrangler fica em `.wrangler/state` e não afeta o remoto. O UUID de exemplo é suficiente localmente.
 
 ```sh
+npm test
+python3 build.py
 python3 -m unittest discover -s tests -v
-node --check public/app.js
-node --check public/extensions.js
-node --test tests/*.test.cjs
 git diff --check
 ```
 
-## Escopo e limites
+O build Python gera `dist/lembra-comigo.html`: exportação local limitada, com visitas, melodias e contribuições neste navegador, sem sincronização, agente Hermes ou playlist YouTube. Ela não inclui tokens ou dados do banco. O servidor Python e seus testes são mantidos para compatibilidade local; o Worker não executa Python.
 
-- Melodias instrumentais sintetizadas no dispositivo, de cantigas tradicionais brasileiras, sem letra, teste ou pontuação. Não são gravações comerciais.
-- Cada navegador cria uma família fictícia isolada; o token de proprietário fica em localStorage. O link familiar usa outro token aleatório e não expõe relatórios ou transcrições. Guarde o navegador para voltar à sua demo.
-- Contribuições familiares persistem em SQLite e aparecem em outro navegador. Sem cadastro no produto. A hospedagem como Devin App exige acesso ao App no Devin; isso não é um link público irrestrito.
-- Qualquer memória da linha do tempo pode acompanhar a visita, inclusive quando a música sugerida não pertence às quatro melodias da demo. Nesse caso, mostramos a história e o link de referência, sem fingir reprodução da música sugerida.
-- Gravação exige concordância/assentimento da pessoa visitada, autorização do responsável quando necessária, explicação aos presentes e permissão de microfone. O áudio da visita é descartado continuamente, sem envio. O trecho curto de canto pode ser ouvido localmente e só é enviado ao Hermes depois de autorização específica e configuração verificada sem treinamento.
-- A base não usa mais transcrição do fabricante do navegador. Sem agente Hermes, continue com notas e curadoria manual. Falhas nunca produzem resultado fictício.
-- Relatório demonstrativo, gerado por regras a partir de marcações, notas e trechos revisáveis. Não há LLM, inferência emocional, diagnóstico nem promessa terapêutica. Uma integração real de IA/transcrição exigiria provedor e decisões de privacidade; a demo não simula isso como se estivesse funcionando.
-- Relatórios ficam no navegador ou, com autorização explícita, no espaço privado em SQLite; podem ser excluídos. Não insira dados reais de saúde nesta versão de validação.
+## Funcionalidades e privacidade
 
-## Arquitetura
+- Perfil editável e acesso sem senha por código familiar ou link privado. O código aleatório de oito caracteres pode ser trocado no perfil, sem alterar o link privado. Compartilhe ambos apenas com quem pode administrar o espaço. O convite de colaboração é separado: permite enviar memórias, não acessar dados privados; revogá-lo não revoga o link privado.
+- Playlist colaborativa com as versões já verificadas do YouTube de **La Verginella**, **Quel Massolin de Fiori**, **Merica, Merica** e **Pombinha Branca (Vola Colomba)** no topo do exemplo, seguidas das demais músicas. O player de privacidade aprimorada só carrega ao escolher uma música. Se o vídeo bloquear embed, abra-o no YouTube.
+- Linha do tempo de textos, fotos e áudios curtos, com autorização para compartilhar. As contribuições podem aparecer em outro aparelho sem cadastro.
+- Visitas com áudio local descartado continuamente. Os relatos são gerados por regras a partir de sinais e notas, sem analisar o áudio da visita e sem diagnóstico. Só são sincronizados quando há autorização explícita (e não incluem áudio ou transcrições).
+- O trecho de canto de até 15 segundos só sai da memória do aparelho depois de consentimento específico e configuração verificada do [Hermes](docs/hermes.md). Sem agente conectado, use busca manual; não há reconhecimento simulado, fallback pago nem APIs pagas.
+- Fraunces e Figtree são servidas localmente com suas licenças OFL. Os ícones OG/PWA mantêm o fundo ameixa `#4A2A3A`.
 
-Frontend HTML/CSS/JS acessível e responsivo, sem CDN. Servidor Python com limites de entrada, consultas parametrizadas, tokens de capacidade, verificação de origem nos POSTs, CSP e cabeçalhos de privacidade. Sem analytics ou service worker. O proxy de hospedagem aplica seu próprio controle de acesso. `DATA_DIR` não deve ser publicado; faça backups consistentes via API de backup do SQLite. Nenhum áudio vai para o banco.
-
-Quem tem o acesso privado pode ler/excluir o espaço: não distribua esse link como convite de contribuição. Tokens históricos permanecem nos caminhos das APIs por compatibilidade; o servidor não registra caminhos, mas o proxy pode ter seus próprios registros. O fragmento do acesso privado é removido após importar. Revogar convite não revoga um acesso privado já compartilhado. Exclusão não remove cópias baixadas ou dados locais em outros aparelhos. Descarte é lógico, não apagamento forense.
-
-O Devin App depende da sessão gerenciadora: uma visita pode acordá-la enquanto dorme, mas arquivá-la tira o App do ar. Para publicação independente, use Python, HTTPS/proxy autenticado e volume persistente para DATA_DIR. O servidor padrão é base de validação atrás de proxy, não um serviço de saúde pronto para produção.
-
-Para produção: autenticação e revogação de acesso, fluxo LGPD/consentimento e retenção, criptografia em repouso, armazenamento durável com backup, rate limiting distribuído, revisão clínica, revisão de direitos musicais e implantação pública do formulário colaborativo.
+O Worker serve o frontend sem CDN de terceiros e usa consultas parametrizadas, verificação de origem, limites de entrada e frequência, CSP e respostas privadas sem cache. O servidor não registra caminhos das APIs; não habilite logs que capturem seus tokens. A exclusão não remove cópias no navegador nem backups. Esta é uma base de validação com dados fictícios, não um prontuário: não insira dados reais de saúde.

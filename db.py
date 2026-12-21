@@ -210,7 +210,7 @@ def _connect_postgres(url):
             import psycopg2
         except ModuleNotFoundError as exc:
             raise ModuleNotFoundError(
-                "Driver Postgres ausente (psycopg/psycopg2). Configure o Build Command no Render como: pip install -r requirements.txt && python3 build.py"
+                "Driver Postgres ausente (psycopg/psycopg2). Execute: pip install -r requirements.txt"
             ) from exc
         conn = psycopg2.connect(dsn, connect_timeout=5)
         return PgConnectionWrapper(conn)

@@ -7,10 +7,14 @@ quando faltar evidência, nunca músicas ou links inventados.
 
 ## Ambiente do servidor
 
-- `HERMES_AUDIO_URL`: endpoint POST HTTPS (HTTP só em localhost).
+- `HERMES_AUDIO_URL`: endpoint POST HTTPS alcançável pelo Worker (HTTP localhost só em desenvolvimento).
 - `HERMES_AUDIO_TOKEN`: segredo compartilhado, nunca versionado ou enviado ao browser.
 - `HERMES_NO_TRAINING_CONFIRMED=true`: apenas após verificar que o agente e seus
   subprocessadores não treinam com os dados, não persistem áudio e não usam fallback pago.
+
+No painel do Worker, configure a URL e a confirmação em **Settings → Variables
+and Secrets** e adicione o token como **Secret**. Para testar com Wrangler,
+use um arquivo `.dev.vars` local (ignorado pelo Git).
 
 Nenhum áudio é enviado antes dessa configuração e da autorização específica para
 o trecho. Cabeçalhos contratuais não substituem verificação do agente. Não seguimos

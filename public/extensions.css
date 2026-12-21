@@ -708,7 +708,7 @@ summary {
 }
 
 #song-form input, #song-form textarea, #song-query, #owner-access,
-#login-form input, #create-space-form input, #profile-form input, #profile-form textarea {
+#login-form input, #create-space-form input, #profile-form input:not([type="checkbox"]), #profile-form textarea {
   width: 100%;
   margin: 6px 0 16px;
   box-sizing: border-box;
