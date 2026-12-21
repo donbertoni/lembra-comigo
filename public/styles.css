@@ -244,6 +244,9 @@ small,.small {
   width:18px;
   height:18px;
 }
+.nav-label-short {
+  display:none;
+}
 .nav-count {
   margin-left:auto;
   font-size:12px;
