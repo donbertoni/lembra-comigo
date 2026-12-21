@@ -3,7 +3,10 @@ CREATE TABLE families (
   share TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
   bio TEXT NOT NULL DEFAULT '',
-  code TEXT UNIQUE NOT NULL
+  code TEXT UNIQUE NOT NULL CHECK (
+    length(code) = 9 AND substr(code, 5, 1) = '-' AND length(replace(code, '-', '')) = 8
+    AND replace(code, '-', '') NOT GLOB '*[^ABCDEFGHJKMNPQRSTUVWXYZ23456789]*'
+  )
 );
 
 CREATE TABLE contributions (

@@ -96,21 +96,36 @@ class WorkspaceTests(test_server.AppTests):
             self.assertEqual(request.data,b'fake-audio')
 
     def test_passwordless_code_login_and_profile_update(self):
-        status, created, _ = self.request('/api/workspaces', {'name': 'Dona Graciosa', 'bio': 'Avó querida', 'code': 'graciosa 2026'})
+        status, created, _ = self.request('/api/workspaces', {'name': 'Dona Graciosa', 'bio': 'Avó querida', 'code': 'AAAAAAAA'})
         self.assertEqual(status, 201)
-        self.assertEqual(created['code'], 'GRACIOSA-2026')
+        code = created['code']
+        self.assertRegex(code, r'^[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4}$')
+        self.assertNotEqual(code, 'AAAA-AAAA')
         owner = created['owner']
-        status, login, _ = self.request('/api/login', {'code': 'graciosa-2026'})
+        status, login, _ = self.request('/api/login', {'code': code.lower().replace('-', ' ')})
         self.assertEqual(status, 200)
         self.assertEqual(login['owner'], owner)
         self.assertEqual(login['name'], 'Dona Graciosa')
-        self.assertEqual(self.request('/api/login', {'code': 'NAOEXISTE-99'})[0], 404)
-        self.assertEqual(self.action(owner, 'profile-update', name='Vó Graciosa', bio='Ama música italiana', code='VO-GRACIOSA')[0], 200)
+        self.assertEqual(self.request('/api/login', {'code': 'GRACIOSA-2026'})[0], 400)
+        self.assertEqual(self.action(owner, 'profile-update', name='Vó Graciosa', bio='Ama música italiana', rotateCode='yes')[0], 200)
         ws = self.request('/api/workspace/' + owner)[1]
         self.assertEqual(ws['name'], 'Vó Graciosa')
         self.assertEqual(ws['bio'], 'Ama música italiana')
-        self.assertEqual(ws['code'], 'VO-GRACIOSA')
-        self.assertEqual(self.request('/api/login', {'code': 'vo graciosa'})[0], 200)
+        self.assertRegex(ws['code'], r'^[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4}$')
+        self.assertNotEqual(ws['code'], code)
+        self.assertEqual(self.request('/api/login', {'code': code})[0], 404)
+        self.assertEqual(self.request('/api/login', {'code': ws['code'].replace('-', '')})[0], 200)
+
+    def test_legacy_code_is_replaced_without_changing_direct_access(self):
+        import server
+        owner, share = self.workspace()
+        with server.database() as db:
+            db.execute('UPDATE families SET code=? WHERE owner=?', ('GRACIOSA-2026', owner))
+        server.initialize()
+        status, workspace_data, _ = self.request('/api/workspace/' + owner)
+        self.assertEqual(status, 200)
+        self.assertEqual(workspace_data['share'], share)
+        self.assertEqual(self.request('/api/login', {'code': workspace_data['code']})[1]['owner'], owner)
 
     def test_multimedia_contribution_persists_photo_and_audio_with_validation(self):
         owner, share = self.workspace()

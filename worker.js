@@ -1,10 +1,9 @@
-import { ascii, boundedBody, clean, contribution, normalizeCode, RequestError, visitReport, youtubeId } from './worker-validation.js';
+import { boundedBody, clean, contribution, generateCode, normalizeCode, RequestError, visitReport, youtubeId } from './worker-validation.js';
 import { hermesEndpoint, identifySinging, youtubeInfo } from './worker-integrations.js';
 
 const tokenPattern = '[A-Za-z0-9_-]{32,64}';
 const workspacePath = new RegExp(`^/api/workspace/(${tokenPattern})(?:/(actions|identify|contributions/\\d+/(?:photo|audio)))?$`);
 const familyPath = new RegExp(`^/api/family/(${tokenPattern})(/contributions)?$`);
-const codeInUse = 'Este código já está em uso por outra família. Escolha outro.';
 const privacy = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
@@ -18,33 +17,29 @@ const tokens = size => btoa(String.fromCharCode(...crypto.getRandomValues(new Ui
 const objField = (body, key, fallback = '') => Object.hasOwn(body, key) ? body[key] : fallback;
 const constraint = (error, field) => String(error.message).includes('UNIQUE constraint failed: ' + field);
 
+async function withNewCode(write) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const code = generateCode();
+    try {
+      if (await write(code)) return code;
+    } catch (error) {
+      if (!constraint(error, 'families.code')) throw error;
+    }
+  }
+  throw new RequestError('Não foi possível gerar um código agora. Tente novamente.', 503);
+}
+
 async function createWorkspace(db, body) {
   const name = clean(body.name == null || body.name === '' ? 'Dona Graciosa' : body.name, 80, true);
   const bio = clean(objField(body, 'bio'), 300);
-  const requested = body.code ?? '';
-  if (typeof requested !== 'string') throw new RequestError('Código inválido.');
-  const fixedCode = requested.trim() ? normalizeCode(requested) : '';
-  const words = ascii(name).toUpperCase().match(/[A-Z0-9]+/g) || [];
-  const first = words.find(word => !['DONA', 'SEU', 'SR', 'SRA', 'DR', 'DRA', 'DE', 'DA', 'DO'].includes(word));
-  const prefix = first?.length >= 3 ? first.slice(0, 10) : 'FAMILIA';
   const owner = tokens(32);
   const share = tokens(32);
-  for (let attempt = 0; attempt < 21; attempt++) {
-    const code = fixedCode || (attempt < 20
-      ? `${prefix}-${1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000}`
-      : `FAM-${Array.from(crypto.getRandomValues(new Uint8Array(3)), n => n.toString(16).padStart(2, '0')).join('').toUpperCase()}`);
-    try {
-      await db.batch([
-        sql(db, 'INSERT INTO families(owner,share,name,bio,code) VALUES (?,?,?,?,?)', owner, share, name, bio, code),
-        sql(db, `INSERT INTO playlist(id,owner,title,artist,video,context)
-                 SELECT printf('%02d-', position) || ?, ?, title, artist, video, context FROM demo_playlist`, tokens(9), owner),
-      ]);
-      return json({ owner, code, name }, 201);
-    } catch (error) {
-      if (!constraint(error, 'families.code')) throw error;
-      if (fixedCode || attempt === 20) throw new RequestError(codeInUse);
-    }
-  }
+  const code = await withNewCode(code => db.batch([
+    sql(db, 'INSERT INTO families(owner,share,name,bio,code) VALUES (?,?,?,?,?)', owner, share, name, bio, code),
+    sql(db, `INSERT INTO playlist(id,owner,title,artist,video,context)
+             SELECT printf('%02d-', position) || ?, ?, title, artist, video, context FROM demo_playlist`, tokens(9), owner),
+  ]));
+  return json({ owner, code, name }, 201);
 }
 
 async function getWorkspace(db, owner) {
@@ -133,15 +128,13 @@ async function mutate(db, owner, body) {
     case 'profile-update': {
       const name = clean(field('name'), 80, true);
       const bio = clean(field('bio'), 300);
-      try {
-        if (typeof body.code === 'string' && body.code.trim()) {
-          await sql(db, 'UPDATE families SET name=?,bio=?,code=? WHERE owner=?', name, bio, normalizeCode(body.code), owner).run();
-        } else {
-          await sql(db, 'UPDATE families SET name=?,bio=? WHERE owner=?', name, bio, owner).run();
-        }
-      } catch (error) {
-        if (!constraint(error, 'families.code')) throw error;
-        throw new RequestError(codeInUse);
+      if (body.rotateCode === 'yes') {
+        await withNewCode(async code => {
+          const result = await sql(db, 'UPDATE families SET name=?,bio=?,code=? WHERE owner=? AND code<>?', name, bio, code, owner, code).run();
+          return result.meta.changes > 0;
+        });
+      } else {
+        await sql(db, 'UPDATE families SET name=?,bio=? WHERE owner=?', name, bio, owner).run();
       }
       break;
     }
@@ -217,7 +210,10 @@ async function api(request, env, url) {
       throw new RequestError('Envie apenas texto em JSON. Áudio não é aceito.', 415);
     }
     const key = request.headers.get('CF-Connecting-IP') || 'local';
-    if (!(await env.POST_LIMIT.limit({ key })).success) throw new RequestError('Muitos envios. Aguarde um minuto.', 429);
+    const limiter = path === '/api/login' ? env.LOGIN_LIMIT : env.POST_LIMIT;
+    if (!(await limiter.limit({ key })).success) {
+      throw new RequestError(path === '/api/login' ? 'Muitas tentativas de acesso. Aguarde um minuto.' : 'Muitos envios. Aguarde um minuto.', 429);
+    }
     const bytes = await boundedBody(request, family?.[2] ? 1500000 : 524288);
     let body;
     try {

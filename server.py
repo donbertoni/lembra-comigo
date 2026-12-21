@@ -51,9 +51,9 @@ def _run_schema_init(db):
     db.execute("CREATE UNIQUE INDEX IF NOT EXISTS families_code_idx ON families(code) WHERE code <> ''")
     # Preserve existing demo invitations while updating the fictional profile.
     db.execute("UPDATE families SET name=? WHERE name=?", ("Dona Graciosa", "Dona Lúcia"))
-    for row in db.execute("SELECT owner, name FROM families WHERE code='' OR code IS NULL").fetchall():
-        code = workspace.assign_unique_code(db, row[1])
-        db.execute("UPDATE families SET code=? WHERE owner=?", (code, row[0]))
+    for row in db.execute("SELECT owner, code FROM families").fetchall():
+        if not workspace.CODE_RE.fullmatch(row[1] or ''):
+            db.execute("UPDATE families SET code=? WHERE owner=?", (workspace.assign_unique_code(db), row[0]))
     workspace.initialize(db)
 
 
@@ -210,13 +210,14 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, UnicodeError):
             return self.reply(400, {"error": "Conteúdo inválido."})
         # Per-client in-process limit; deliberately no cookies, tracking or IP persistence.
-        key = self.client_address[0]
+        is_login = path == "/api/login"
+        key = ("login:" if is_login else "") + self.client_address[0]
         now = time.monotonic()
         with RATE_LOCK:
             while RATE[key] and RATE[key][0] < now - 60:
                 RATE[key].popleft()
-            if len(RATE[key]) >= 60:
-                return self.reply(429, {"error": "Muitos envios. Aguarde um minuto."})
+            if len(RATE[key]) >= (6 if is_login else 60):
+                return self.reply(429, {"error": "Muitas tentativas de acesso. Aguarde um minuto." if is_login else "Muitos envios. Aguarde um minuto."})
             RATE[key].append(now)
         if path == "/api/login":
             try:
@@ -233,11 +234,8 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 name = clean(body.get("name", "Dona Graciosa") or "Dona Graciosa", 80, True)
                 bio = clean(body.get("bio", ""), 300)
-                requested_code = body.get("code", "")
-                if requested_code is not None and not isinstance(requested_code, str):
-                    raise ValueError("Código inválido.")
                 with database() as db:
-                    code = workspace.assign_unique_code(db, name, (requested_code or "").strip())
+                    code = workspace.assign_unique_code(db)
                     db.execute("INSERT INTO families(owner,share,name,bio,code) VALUES (?,?,?,?,?)", (owner, share, name, bio, code))
                     workspace.seed(db, owner)
             except ValueError as exc:

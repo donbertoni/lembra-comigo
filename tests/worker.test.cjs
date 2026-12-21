@@ -85,21 +85,32 @@ test('health, static assets, invitation routing and absolute social metadata', a
 });
 
 test('family code and direct access resolve the same editable private workspace', async () => {
-  const { owner, name } = await create({ code: 'graciosa_2026' });
+  const { owner, name, code } = await create({ code: 'AAAAAAAA' });
+  const codePattern = /^[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4}$/;
+  assert.match(code, codePattern);
+  assert.notEqual(code, 'AAAA-AAAA');
   assert.equal(name, 'Dona Graciosa');
   const workspace = '/api/workspace/' + owner;
   const { share } = await json(workspace, 200);
-  assert.equal((await json('/api/login', 200, { code: 'graciósa 2026' })).owner, owner);
+  assert.equal((await json('/api/login', 200, { code: code.toLowerCase().replace('-', '  ') })).owner, owner);
   assert.deepEqual(await json('/api/family/' + share, 200), { name });
   await json('/api/workspace/' + share, 404);
   await json('/api/family/' + owner, 404);
-  await json('/api/workspaces', 400, { code: 'GRACIOSA-2026' });
-  await json(workspace + '/actions', 200, { action: 'profile-update', name: 'Vó Graciosa', bio: 'Gosta de cantar.', code: 'VO-2026' });
-  await json('/api/login', 404, { code: 'GRACIOSA-2026' });
-  assert.deepEqual(await json('/api/login', 200, { code: 'vo 2026' }), {
-    owner, name: 'Vó Graciosa', bio: 'Gosta de cantar.', code: 'VO-2026',
+  await json('/api/login', 400, { code: 'GRACIOSA-2026' });
+  await json('/api/login', 400, { code: 'A0BI-L1OZ' });
+  await json(workspace + '/actions', 200, { action: 'profile-update', name: 'Vó Graciosa', bio: 'Gosta de cantar.', code: 'AAAAAAAA' });
+  assert.equal((await json(workspace, 200)).code, code);
+  await json(workspace + '/actions', 200, { action: 'profile-update', name: 'Vó Graciosa', bio: 'Gosta de cantar.', rotateCode: 'yes' });
+  const { code: newCode } = await json(workspace, 200);
+  assert.match(newCode, codePattern);
+  assert.notEqual(newCode, code);
+  await json('/api/login', 404, { code });
+  assert.deepEqual(await json('/api/login', 200, { code: newCode.replace('-', '') }), {
+    owner, name: 'Vó Graciosa', bio: 'Gosta de cantar.', code: newCode,
   });
   assert.deepEqual(await json('/api/family/' + share, 200), { name: 'Vó Graciosa' });
+  await json('/api/login', 400, { code: '' });
+  await json('/api/login', 429, { code: newCode });
 });
 
 test('playlist preserves the four favorite versions first; edits are isolated', async () => {

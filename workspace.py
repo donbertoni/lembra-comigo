@@ -2,7 +2,6 @@
 import json
 import re
 import secrets
-import unicodedata
 import urllib.request
 from urllib.parse import urlsplit, parse_qs
 
@@ -15,40 +14,31 @@ DEFAULT_SONGS = [
     {'title': 'Trem das Onze', 'artist': 'Adoniran Barbosa', 'video': 'ceBdGz3eTFg', 'context': 'Samba querido em reuniões de família.'},
 ]
 
-CODE_RE = re.compile(r'^[A-Z0-9][A-Z0-9-]{2,22}[A-Z0-9]$')
+CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+CODE_RE = re.compile(rf'[{CODE_ALPHABET}]{{4}}-[{CODE_ALPHABET}]{{4}}')
 
 
 def normalize_code(value):
     if not isinstance(value, str):
         raise ValueError('Informe o código da família com letras e números.')
-    text = unicodedata.normalize('NFKD', value).encode('ascii', 'ignore').decode('ascii')
-    text = re.sub(r'[\s_]+', '-', text.strip().upper())
-    text = re.sub(r'-{2,}', '-', text).strip('-')
-    if not CODE_RE.fullmatch(text):
-        raise ValueError('Use de 4 a 24 caracteres com letras, números ou hífen (ex.: GRACIOSA-2026).')
-    return text
+    text = re.sub(r'[\s-]', '', value)
+    if re.fullmatch(r'[A-Za-z2-9]{8}', text):
+        code = format_code(text.upper())
+        if CODE_RE.fullmatch(code):
+            return code
+    raise ValueError('Use os 8 caracteres do código da família (ex.: R7KQ-3M9X).')
 
 
-def generate_code(name='Dona Graciosa'):
-    ascii_name = unicodedata.normalize('NFKD', name or '').encode('ascii', 'ignore').decode('ascii').upper()
-    words = [w for w in re.findall(r'[A-Z0-9]+', ascii_name) if w not in ('DONA', 'SEU', 'SR', 'SRA', 'DR', 'DRA', 'DE', 'DA', 'DO')]
-    prefix = (words[0] if words else 'FAMILIA')[:10]
-    if len(prefix) < 3:
-        prefix = 'FAMILIA'
-    return f'{prefix}-{secrets.randbelow(9000) + 1000}'
+def format_code(text):
+    return f'{text[:4]}-{text[4:]}'
 
 
-def assign_unique_code(db, name='Dona Graciosa', requested=''):
-    if requested:
-        code = normalize_code(requested)
-        if db.execute('SELECT 1 FROM families WHERE code=?', (code,)).fetchone():
-            raise ValueError('Este código já está em uso por outra família. Escolha outro.')
-        return code
+def assign_unique_code(db):
     for _ in range(20):
-        candidate = generate_code(name)
+        candidate = format_code(''.join(secrets.choice(CODE_ALPHABET) for _ in range(8)))
         if not db.execute('SELECT 1 FROM families WHERE code=?', (candidate,)).fetchone():
             return candidate
-    return f'FAM-{secrets.token_hex(3).upper()}'
+    raise ValueError('Não foi possível gerar um código agora. Tente novamente.')
 
 
 def initialize(db):
@@ -162,12 +152,8 @@ def mutate(db, owner, body, clean):
     elif action == 'profile-update':
         name = clean(body.get('name', ''), 80, True)
         bio = clean(body.get('bio', ''), 300)
-        raw_code = body.get('code')
-        if isinstance(raw_code, str) and raw_code.strip():
-            code = normalize_code(raw_code)
-            existing = db.execute('SELECT owner FROM families WHERE code=?', (code,)).fetchone()
-            if existing and existing[0] != owner:
-                raise ValueError('Este código já está em uso por outra família. Escolha outro.')
+        if body.get('rotateCode') == 'yes':
+            code = assign_unique_code(db)
             db.execute('UPDATE families SET name=?, bio=?, code=? WHERE owner=?', (name, bio, code, owner))
         else:
             db.execute('UPDATE families SET name=?, bio=? WHERE owner=?', (name, bio, owner))
